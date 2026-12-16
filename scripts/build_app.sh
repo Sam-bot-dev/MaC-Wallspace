@@ -59,9 +59,9 @@ lipo -create \
 echo "==> Packaging Info.plist and resources..."
 cp "$ROOT_DIR/Resources/Info.plist" "$CONTENTS_DIR/Info.plist"
 
-# Copy Black & White AppIcon
+# Copy AppIcon
 if [ -f "$ROOT_DIR/Resources/AppIcon.icns" ]; then
-    echo "==> Embedding Black & White AppIcon.icns..."
+    echo "==> Embedding AppIcon.icns..."
     cp "$ROOT_DIR/Resources/AppIcon.icns" "$RESOURCES_DIR/AppIcon.icns"
 fi
 
@@ -70,6 +70,18 @@ if [ -d "$ROOT_DIR/docs/previews" ]; then
     echo "==> Embedding preview thumbnails..."
     mkdir -p "$RESOURCES_DIR/previews"
     cp -R "$ROOT_DIR/docs/previews/" "$RESOURCES_DIR/previews/"
+fi
+
+# Ensure all curated wallpapers are present before packaging
+if command -v python3 >/dev/null 2>&1 && [ -f "$ROOT_DIR/scripts/fetch_wallpapers.py" ]; then
+    python3 "$ROOT_DIR/scripts/fetch_wallpapers.py"
+fi
+
+# Copy bundled offline wallpapers
+if [ -d "$ROOT_DIR/Resources/Wallpapers" ]; then
+    echo "==> Embedding bundled wallpapers..."
+    mkdir -p "$RESOURCES_DIR/Wallpapers"
+    cp -R "$ROOT_DIR/Resources/Wallpapers/" "$RESOURCES_DIR/Wallpapers/"
 fi
 
 # Copy bundled anime wallpaper artwork

@@ -5,9 +5,9 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DIST_DIR="$ROOT_DIR/dist"
 APP_NAME="Mac Wallspace"
 APP_BUNDLE="$DIST_DIR/$APP_NAME.app"
-DMG_NAME="Mac-Wallspace-v1.1.0.dmg"
+DMG_NAME="Mac-Wallspace-v1.2.0.dmg"
 DMG_PATH="$DIST_DIR/$DMG_NAME"
-ZIP_NAME="Mac-Wallspace-v1.1.0-macOS.zip"
+ZIP_NAME="Mac-Wallspace-v1.2.0-macOS.zip"
 ZIP_PATH="$DIST_DIR/$ZIP_NAME"
 
 if [ ! -d "$APP_BUNDLE" ]; then
@@ -32,10 +32,16 @@ mkdir -p "$STAGING_DIR/.background"
 cp -R "$APP_BUNDLE" "$STAGING_DIR/"
 ln -s /Applications "$STAGING_DIR/Applications"
 
-# 2. Generate and Add Obsidian Black Background Artwork
-if [ -f "$ROOT_DIR/scripts/composite_dmg_background.py" ]; then
-    echo "==> Generating sleek Obsidian Black DMG background..."
-    /Users/sammy/Desktop/Code/venv/bin/python3 "$ROOT_DIR/scripts/composite_dmg_background.py" "$STAGING_DIR/.background/background.png" 2>/dev/null || true
+# 2. Generate DMG Background Artwork using a random static wallpaper from library
+if [ -f "$ROOT_DIR/scripts/composite_dmg_background.py" ] && python3 -c "import PIL" 2>/dev/null; then
+    echo "==> Generating wallpaper DMG background (Python/PIL)..."
+    python3 "$ROOT_DIR/scripts/composite_dmg_background.py" "$STAGING_DIR/.background/background.png" || true
+elif [ -f "$ROOT_DIR/scripts/composite_dmg_background.py" ] && [ -x "/Users/sammy/Desktop/Code/venv/bin/python3" ]; then
+    echo "==> Generating wallpaper DMG background (venv PIL)..."
+    /Users/sammy/Desktop/Code/venv/bin/python3 "$ROOT_DIR/scripts/composite_dmg_background.py" "$STAGING_DIR/.background/background.png" || true
+elif [ -f "$ROOT_DIR/scripts/composite_dmg_background.swift" ]; then
+    echo "==> Generating wallpaper DMG background (Native Swift)..."
+    swift "$ROOT_DIR/scripts/composite_dmg_background.swift" "$STAGING_DIR/.background/background.png" || true
 fi
 
 if [ ! -f "$STAGING_DIR/.background/background.png" ] && [ -f "$ROOT_DIR/Resources/icon_assets/dmg_background.png" ]; then
@@ -46,9 +52,9 @@ fi
 TMP_DMG="/tmp/tmp_macwallspace.dmg"
 rm -f "$TMP_DMG"
 
-# Calculate size needed
+# Calculate size needed (include generous 25% + 128MB buffer for HFS+ metadata & Finder layout)
 DU_SIZE=$(du -sk "$STAGING_DIR" | cut -f1)
-DMG_SIZE=$((DU_SIZE + 10240)) # Add 10MB buffer
+DMG_SIZE=$((DU_SIZE + DU_SIZE / 4 + 131072))
 
 hdiutil create \
     -size "${DMG_SIZE}k" \
@@ -60,7 +66,7 @@ hdiutil create \
 
 # 6. Mount temporary DMG and run AppleScript to position icons and background
 ATTACH_OUTPUT=$(hdiutil attach -readwrite -noverify -noautoopen "$TMP_DMG")
-MOUNT_DIR=$(echo "$ATTACH_OUTPUT" | grep "/Volumes/" | sed -E 's/.*(\/Volumes\/.*)/\1/')
+MOUNT_DIR=$(echo "$ATTACH_OUTPUT" | grep "/Volumes/" | head -n 1 | sed -E 's/.*(\/Volumes\/.*)/\1/')
 
 if [ -n "$MOUNT_DIR" ] && [ -d "$MOUNT_DIR" ]; then
     echo "==> Customizing DMG Finder layout at '$MOUNT_DIR'..."
