@@ -44,10 +44,16 @@ public final class MenuBarController: NSObject, NSMenuDelegate {
         let statusTitle: String
         if isMacDesktop {
             statusTitle = "MaC Wallspace: macOS Desktop Showing"
+        } else if WallpaperStore.shared.activeWallpaper == nil {
+            statusTitle = "MaC Wallspace: Ready (No Wallpaper Set)"
         } else if isPaused {
             statusTitle = "MaC Wallspace: Paused"
+        } else if PowerGovernor.shared.isPausedByPower {
+            statusTitle = "MaC Wallspace: Paused (Battery Saver)"
+        } else if FullscreenDetector.shared.isFullscreenActive && AppSettings.shared.pauseOnFullscreen {
+            statusTitle = "MaC Wallspace: Paused (Fullscreen)"
         } else {
-            statusTitle = "MaC Wallspace: Running (60 FPS)"
+            statusTitle = "MaC Wallspace: Running (\(AppSettings.shared.targetFramerate) FPS)"
         }
         
         let headerItem = NSMenuItem(title: statusTitle, action: nil, keyEquivalent: "")
@@ -189,7 +195,7 @@ public final class MenuBarController: NSObject, NSMenuDelegate {
         
         // Hardware Profile Info
         let powerItem = NSMenuItem(
-            title: "Engine: Hardware H.264 (60 FPS)",
+            title: "Engine: Hardware H.264 (\(AppSettings.shared.targetFramerate) FPS)",
             action: nil,
             keyEquivalent: ""
         )
@@ -228,7 +234,7 @@ public final class MenuBarController: NSObject, NSMenuDelegate {
     }
     
     @objc private func openPlaylists() {
-        GalleryWindowController.shared.show()
+        GalleryWindowController.shared.show(tab: .playlists)
     }
     
     @objc private func openCoverflowSwitcher() {
@@ -248,11 +254,11 @@ public final class MenuBarController: NSObject, NSMenuDelegate {
     }
     
     @objc private func openGallery() {
-        GalleryWindowController.shared.show()
+        GalleryWindowController.shared.show(tab: .gallery)
     }
     
     @objc private func openImport() {
-        GalleryWindowController.shared.show()
+        GalleryWindowController.shared.show(tab: .custom)
     }
     
     @objc private func toggleLaunchAtLogin() {
@@ -262,6 +268,8 @@ public final class MenuBarController: NSObject, NSMenuDelegate {
     }
     
     @objc private func quitApp() {
+        DesktopWindowManager.shared.pauseAll()
+        DesktopWindowManager.shared.hideAllWindows()
         NSApp.terminate(nil)
     }
 }
