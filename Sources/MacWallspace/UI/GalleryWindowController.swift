@@ -1,8 +1,11 @@
 import Cocoa
 import SwiftUI
+import Combine
 
-public final class GalleryWindowController: NSWindowController {
+public final class GalleryWindowController: NSWindowController, ObservableObject {
     public static let shared = GalleryWindowController()
+    
+    @Published public var selectedTab: MainTab = .gallery
     
     private init() {
         let window = NSWindow(
@@ -16,16 +19,19 @@ public final class GalleryWindowController: NSWindowController {
         window.titlebarAppearsTransparent = true
         window.titleVisibility = .hidden
         window.isReleasedWhenClosed = false
-        window.contentView = NSHostingView(rootView: MainGalleryView())
         
         super.init(window: window)
+        window.contentView = NSHostingView(rootView: MainGalleryView(navigation: self))
     }
     
     public required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
     }
     
-    public func show() {
+    public func show(tab: MainTab? = nil) {
+        if let tab = tab {
+            self.selectedTab = tab
+        }
         guard let window = self.window else { return }
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
