@@ -4,13 +4,20 @@ import CoreGraphics
 import Cocoa
 
 public final class SampleVideoGenerator {
+    public static let builtInFileNames: Set<String> = [
+        "builtin_anime_sakura_60fps.mp4",
+        "builtin_aurora_wave_60fps.mp4",
+        "builtin_cosmic_warp_60fps.mp4",
+        "default_offline_loop.mp4"
+    ]
+
     public static func ensureDefaultOfflineWallpapersExist() {
         // 1. Anime Twilight & Drifting Sakura (60 FPS)
         let animeName = "builtin_anime_sakura_60fps.mp4"
         let animeURL = WallpaperStore.wallpapersDirectory.appendingPathComponent(animeName)
         let animeId = UUID(uuidString: "00000000-0000-0000-0000-000000000003")!
         
-        if !FileManager.default.fileExists(atPath: animeURL.path) {
+        if !WallpaperStore.isValidMediaFile(at: animeURL) {
             generateAnimeSakuraLoop(to: animeURL) { success in
                 if success {
                     registerSample(id: animeId, title: "Anime Twilight & Drifting Sakura", category: "Anime & Cozy", fileName: animeName, fileURL: animeURL, author: "MaC Wallspace Studio")
@@ -25,7 +32,7 @@ public final class SampleVideoGenerator {
         let auroraURL = WallpaperStore.wallpapersDirectory.appendingPathComponent(auroraName)
         let auroraId = UUID(uuidString: "00000000-0000-0000-0000-000000000001")!
         
-        if !FileManager.default.fileExists(atPath: auroraURL.path) {
+        if !WallpaperStore.isValidMediaFile(at: auroraURL) {
             generateAuroraLoop(to: auroraURL) { success in
                 if success {
                     registerSample(id: auroraId, title: "Aurora Shifting Waves (60 FPS)", category: "Minimalist", fileName: auroraName, fileURL: auroraURL, author: "MaC Wallspace Studio")
@@ -40,7 +47,7 @@ public final class SampleVideoGenerator {
         let spaceURL = WallpaperStore.wallpapersDirectory.appendingPathComponent(spaceName)
         let spaceId = UUID(uuidString: "00000000-0000-0000-0000-000000000002")!
         
-        if !FileManager.default.fileExists(atPath: spaceURL.path) {
+        if !WallpaperStore.isValidMediaFile(at: spaceURL) {
             generateSpaceWarpLoop(to: spaceURL) { success in
                 if success {
                     registerSample(id: spaceId, title: "Cosmic Deep Space Warp (60 FPS)", category: "Sci-Fi", fileName: spaceName, fileURL: spaceURL, author: "MaC Wallspace Studio")
@@ -52,34 +59,44 @@ public final class SampleVideoGenerator {
     }
     
     private static func registerSample(id: UUID, title: String, category: String, fileName: String, fileURL: URL, author: String) {
-        let store = WallpaperStore.shared
-        
-        let thumbURL = WallpaperStore.thumbnailsDirectory.appendingPathComponent("\(id.uuidString).jpg")
-        if !FileManager.default.fileExists(atPath: thumbURL.path) {
-            WallpaperStore.generateThumbnail(for: fileURL, destination: thumbURL)
-        }
-        
-        if !store.wallpapers.contains(where: { $0.id == id }) {
-            let item = WallpaperItem(
-                id: id,
-                title: title,
-                category: category,
-                resolution: "1080p (60 FPS)",
-                fileSizeMB: 2.4,
-                thumbnailUrl: thumbURL.path,
-                videoUrl: fileURL.absoluteString,
-                localFileName: fileName,
-                isCustom: false,
-                dateAdded: Date(),
-                author: author
-            )
-            store.wallpapers.insert(item, at: 0)
-            store.saveCatalog()
+        let work = {
+            let store = WallpaperStore.shared
             
-            // Prefer setting the anime live wallpaper as default
-            if id.uuidString.hasSuffix("0003") || store.activeWallpaper == nil {
-                store.setActiveWallpaper(item)
+            let thumbURL = WallpaperStore.thumbnailsDirectory.appendingPathComponent("\(id.uuidString).jpg")
+            if !FileManager.default.fileExists(atPath: thumbURL.path) {
+                WallpaperStore.generateThumbnail(for: fileURL, destination: thumbURL)
             }
+            
+            if let existingIndex = store.wallpapers.firstIndex(where: { $0.id == id }) {
+                if store.wallpapers[existingIndex].localFileName != fileName {
+                    store.wallpapers[existingIndex].localFileName = fileName
+                    store.saveCatalog()
+                }
+            } else {
+                let fileSizeBytes = (try? FileManager.default.attributesOfItem(atPath: fileURL.path)[.size] as? Double) ?? 2_500_000.0
+                let sizeMB = max(0.1, round((fileSizeBytes / (1024 * 1024)) * 10) / 10)
+                let item = WallpaperItem(
+                    id: id,
+                    title: title,
+                    category: category,
+                    resolution: "1080p (60 FPS)",
+                    fileSizeMB: sizeMB,
+                    thumbnailUrl: thumbURL.path,
+                    videoUrl: fileURL.absoluteString,
+                    localFileName: fileName,
+                    isCustom: false,
+                    dateAdded: Date(),
+                    author: author
+                )
+                store.wallpapers.insert(item, at: 0)
+                store.saveCatalog()
+                PlaylistManager.shared.registerNewlyAddedWallpaper(id: id)
+            }
+        }
+        if Thread.isMainThread {
+            work()
+        } else {
+            DispatchQueue.main.async(execute: work)
         }
     }
     
@@ -91,12 +108,15 @@ public final class SampleVideoGenerator {
         let durationSeconds = 5
         let totalFrames = Int(fps) * durationSeconds
         
-        // Find bundled anime background image
+        // Find bundled anime background image via bundle resources or current working directory
         var baseCGImage: CGImage?
+        let cwd = FileManager.default.currentDirectoryPath
         let possiblePaths = [
             Bundle.main.resourcePath.map { "\($0)/icon_assets/anime_wallpaper.jpg" },
             Bundle.main.resourcePath.map { "\($0)/anime_wallpaper.jpg" },
-            "/Users/sammy/Desktop/Code/MaC-Wallspace/Resources/icon_assets/anime_wallpaper.jpg"
+            Bundle.main.url(forResource: "anime_wallpaper", withExtension: "jpg")?.path,
+            "\(cwd)/Resources/icon_assets/anime_wallpaper.jpg",
+            "\(cwd)/Resources/anime_wallpaper.jpg"
         ].compactMap { $0 }
         
         for path in possiblePaths {
@@ -264,8 +284,14 @@ public final class SampleVideoGenerator {
         
         DispatchQueue.global(qos: .utility).async {
             var frameCount = 0
-            while frameCount < totalFrames {
-                if writerInput.isReadyForMoreMediaData {
+            while frameCount < totalFrames && writer.status == .writing {
+                if !writerInput.isReadyForMoreMediaData {
+                    Thread.sleep(forTimeInterval: 0.005)
+                    continue
+                }
+                
+                var appended = true
+                autoreleasepool {
                     var pixelBuffer: CVPixelBuffer?
                     CVPixelBufferCreate(
                         kCFAllocatorDefault,
@@ -296,10 +322,14 @@ public final class SampleVideoGenerator {
                         
                         CVPixelBufferUnlockBaseAddress(buffer, [])
                         let presentationTime = CMTime(value: Int64(frameCount), timescale: fps)
-                        adaptor.append(buffer, withPresentationTime: presentationTime)
+                        appended = adaptor.append(buffer, withPresentationTime: presentationTime)
                     }
-                    frameCount += 1
                 }
+                
+                if !appended || writer.status == .failed || writer.status == .cancelled {
+                    break
+                }
+                frameCount += 1
             }
             
             writerInput.markAsFinished()
