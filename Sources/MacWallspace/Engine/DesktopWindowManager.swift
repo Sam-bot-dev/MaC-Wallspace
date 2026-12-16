@@ -35,8 +35,16 @@ public final class DesktopWindowManager: ObservableObject {
         )
         
         AppSettings.shared.$scaleMode
+            .dropFirst()
             .sink { [weak self] _ in
-                self?.reloadCurrentWallpaper()
+                self?.reloadCurrentWallpaper(forceReload: false)
+            }
+            .store(in: &cancellables)
+            
+        AppSettings.shared.$targetFramerate
+            .dropFirst()
+            .sink { [weak self] _ in
+                self?.reloadCurrentWallpaper(forceReload: true)
             }
             .store(in: &cancellables)
             
@@ -112,13 +120,21 @@ public final class DesktopWindowManager: ObservableObject {
         let playerView = VideoPlayerView(frame: NSRect(origin: .zero, size: frame.size))
         playerView.autoresizingMask = [.width, .height]
         
-        // Immediately load current active wallpaper so the window is NEVER unrendered black
+        // Immediately load current active wallpaper (or restore first valid one) so the window is NEVER unrendered black
+        var hasValidMedia = false
         if let active = WallpaperStore.shared.activeWallpaper, let url = active.localFileURL {
             playerView.loadMedia(url: url)
+            hasValidMedia = true
+        } else {
+            WallpaperStore.shared.restoreActiveWallpaper()
+            if let restored = WallpaperStore.shared.activeWallpaper, let url = restored.localFileURL {
+                playerView.loadMedia(url: url)
+                hasValidMedia = true
+            }
         }
         
         window.contentView = playerView
-        if !isMacDesktopExposed {
+        if !isMacDesktopExposed && hasValidMedia {
             window.orderFront(nil)
         }
         
@@ -134,22 +150,38 @@ public final class DesktopWindowManager: ObservableObject {
     }
     
     @objc private func handleWallpaperChange(_ notification: Notification) {
-        guard let item = notification.object as? WallpaperItem,
-              let url = item.localFileURL else { return }
-        showAllWindows()
-        playMediaOnAllScreens(url: url)
-    }
-    
-    public func reloadCurrentWallpaper() {
-        if let active = WallpaperStore.shared.activeWallpaper,
-           let url = active.localFileURL {
-            playMediaOnAllScreens(url: url)
+        if let item = notification.object as? WallpaperItem,
+           let url = item.localFileURL {
+            showAllWindows()
+            playMediaOnAllScreens(url: url, forceReload: true)
+        } else {
+            reloadCurrentWallpaper(forceReload: true)
         }
     }
     
-    public func playMediaOnAllScreens(url: URL) {
+    public func reloadCurrentWallpaper(forceReload: Bool = false) {
+        if let active = WallpaperStore.shared.activeWallpaper,
+           let url = active.localFileURL {
+            if !isMacDesktopExposed {
+                showAllWindows()
+            }
+            playMediaOnAllScreens(url: url, forceReload: forceReload)
+        } else {
+            for (_, playerView) in playerViews {
+                playerView.cleanup()
+            }
+            for (_, window) in windows {
+                window.orderOut(nil)
+            }
+        }
+    }
+    
+    public func playMediaOnAllScreens(url: URL, forceReload: Bool = false) {
+        if windows.isEmpty {
+            rebuildWindows()
+        }
         for (_, playerView) in playerViews {
-            playerView.loadMedia(url: url)
+            playerView.loadMedia(url: url, forceReload: forceReload)
         }
     }
     
@@ -195,6 +227,10 @@ public final class DesktopWindowManager: ObservableObject {
     
     public func showAllWindows() {
         isMacDesktopExposed = false
+        if windows.isEmpty {
+            rebuildWindows()
+        }
+        guard WallpaperStore.shared.activeWallpaper?.localFileURL != nil else { return }
         for (_, window) in windows {
             window.orderFront(nil)
         }
