@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="Resources/icon_assets/AppIcon_1024.png" alt="MaC Wallspace App Logo" width="128" />
+</p>
+
 # MaC-Wallspace — Ultra-Lightweight Live Wallpaper Engine for Older Macs 🖼️⚡
 
 [![macOS: 11.0+](https://img.shields.io/badge/macOS-11.0%2B%20(Big%20Sur%20%E2%86%92%20Sequoia)-000000.svg?logo=apple&logoColor=white)](https://github.com/Sam-bot-dev/MaC-Wallspace)
