@@ -7,6 +7,7 @@ public struct CoverflowSwitcherView: View {
     
     @State private var selectedIndex: Int = 0
     @State private var appliedToast: Bool = false
+    @State private var thumbnailMap: [UUID: NSImage] = [:]
     
     // Display items from active playlist if available, otherwise all downloaded
     private var availableWallpapers: [WallpaperItem] {
@@ -31,8 +32,7 @@ public struct CoverflowSwitcherView: View {
             // Soft atmospheric background glow from current wallpaper
             if !availableWallpapers.isEmpty && selectedIndex < availableWallpapers.count {
                 let currentItem = availableWallpapers[selectedIndex]
-                if let thumb = currentItem.thumbnailUrl, FileManager.default.fileExists(atPath: thumb),
-                   let nsImage = NSImage(contentsOfFile: thumb) {
+                if let nsImage = thumbnailMap[currentItem.id] ?? WallpaperStore.cachedThumbnail(for: currentItem) {
                     Image(nsImage: nsImage)
                         .resizable()
                         .aspectRatio(contentMode: .fill)
@@ -246,8 +246,7 @@ public struct CoverflowSwitcherView: View {
         
         ZStack {
             // Card Content
-            if let thumb = item.thumbnailUrl, FileManager.default.fileExists(atPath: thumb),
-               let nsImage = NSImage(contentsOfFile: thumb) {
+            if let nsImage = thumbnailMap[item.id] ?? WallpaperStore.cachedThumbnail(for: item) {
                 Image(nsImage: nsImage)
                     .resizable()
                     .aspectRatio(contentMode: .fill)
@@ -306,6 +305,15 @@ public struct CoverflowSwitcherView: View {
         .offset(x: xOffset)
         .opacity(opacity)
         .animation(.spring(response: 0.38, dampingFraction: 0.82), value: selectedIndex)
+        .onAppear {
+            if thumbnailMap[item.id] == nil {
+                WallpaperStore.loadThumbnail(for: item) { img in
+                    if let img = img {
+                        thumbnailMap[item.id] = img
+                    }
+                }
+            }
+        }
         .onTapGesture {
             if isCenter {
                 applyCurrent()
