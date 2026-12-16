@@ -58,6 +58,13 @@ public struct SettingsView: View {
                         }
                         .buttonStyle(SecondaryButtonStyle())
                         
+                        Button(action: {
+                            settings.hasCompletedOnboarding = false
+                        }) {
+                            Text("Choose Bundled Wallpaper Pack...")
+                        }
+                        .buttonStyle(SecondaryButtonStyle())
+                        
                         Spacer()
                         
                         Button(action: {
@@ -106,7 +113,7 @@ public struct SettingsView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("About MaC Wallspace")
                         .font(.headline)
-                    Text("Version 1.1.0 (Native Swift & AppKit)")
+                    Text("Version 1.2.0 (Native Swift & AppKit)")
                         .font(.subheadline)
                         .foregroundColor(.secondary)
                     Text("Built specifically for older Macs that struggle with or cannot run macOS Sonoma aerial wallpapers or heavy Electron-based live wallpaper apps. Designed for near-zero CPU and battery footprint.")
@@ -129,15 +136,33 @@ public struct SettingsView: View {
     private func clearCache() {
         let store = WallpaperStore.shared
         let dir = WallpaperStore.wallpapersDirectory
+        let preservedFiles = SampleVideoGenerator.builtInFileNames
+        
         if let files = try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil) {
             for file in files {
-                if file.lastPathComponent != "default_offline_loop.mp4" {
+                if !preservedFiles.contains(file.lastPathComponent) {
                     try? FileManager.default.removeItem(at: file)
                 }
             }
         }
-        store.loadCatalog()
-        cacheClearedMessage = "Cache cleared. Default offline loop preserved."
+        
+        // Sync catalog state: keep built-in sample files, clear non-preserved localFileNames
+        for idx in store.wallpapers.indices {
+            if let localName = store.wallpapers[idx].localFileName, !preservedFiles.contains(localName) {
+                store.wallpapers[idx].localFileName = nil
+            }
+        }
+        store.wallpapers.removeAll(where: { $0.isCustom && !$0.isDownloaded })
+        store.saveCatalog()
+        
+        if let active = store.activeWallpaper, !active.isDownloaded {
+            store.activeWallpaper = nil
+            AppSettings.shared.currentWallpaperId = nil
+            store.resetToDefault()
+            DesktopWindowManager.shared.reloadCurrentWallpaper(forceReload: true)
+        }
+        
+        cacheClearedMessage = "Cache cleared. Built-in offline loops preserved."
     }
     
     private func uninstallApp() {
