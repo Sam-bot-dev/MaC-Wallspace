@@ -1,18 +1,34 @@
 import Cocoa
+import Combine
 import IOKit.ps
 
-public final class PowerGovernor {
+public final class PowerGovernor: ObservableObject {
     public static let shared = PowerGovernor()
     
     private var timer: Timer?
-    private var isSystemSleeping: Bool = false
-    private var isDisplaySleeping: Bool = false
+    public private(set) var isSystemSleeping: Bool = false
+    public private(set) var isDisplaySleeping: Bool = false
     private var powerRunLoopSource: CFRunLoopSource?
+    private var isStarted: Bool = false
     
-    public private(set) var isOnBattery: Bool = false
-    public private(set) var batteryPercentage: Int = 100
+    @Published public private(set) var isOnBattery: Bool = false
+    @Published public private(set) var batteryPercentage: Int = 100
+    @Published public private(set) var isPausedByPower: Bool = false
     
-    private init() {
+    public var shouldPauseForPower: Bool {
+        if isSystemSleeping || isDisplaySleeping { return true }
+        if isOnBattery && AppSettings.shared.pauseOnBattery { return true }
+        if isOnBattery && AppSettings.shared.pauseOnLowBattery && batteryPercentage <= AppSettings.shared.lowBatteryThreshold {
+            return true
+        }
+        return false
+    }
+    
+    private init() {}
+    
+    public func start() {
+        guard !isStarted else { return }
+        isStarted = true
         setupSleepObservers()
         setupIOPSNotification()
         updatePowerState()
@@ -79,18 +95,29 @@ public final class PowerGovernor {
         updatePowerState()
         
         if isSystemSleeping || isDisplaySleeping {
+            isPausedByPower = true
             DesktopWindowManager.shared.pauseAll()
             return
         }
         
         // Auto pause on battery
         if isOnBattery && AppSettings.shared.pauseOnBattery {
+            isPausedByPower = true
             DesktopWindowManager.shared.pauseAll()
             return
         }
         
         // Low battery auto-pause
         if isOnBattery && AppSettings.shared.pauseOnLowBattery && batteryPercentage <= AppSettings.shared.lowBatteryThreshold {
+            isPausedByPower = true
+            DesktopWindowManager.shared.pauseAll()
+            return
+        }
+        
+        isPausedByPower = false
+        
+        // If paused by fullscreen app, keep paused
+        if AppSettings.shared.pauseOnFullscreen && FullscreenDetector.shared.isFullscreenActive {
             DesktopWindowManager.shared.pauseAll()
             return
         }
