@@ -94,7 +94,6 @@ public final class PlaylistManager: ObservableObject {
         } else {
             self.activePlaylistId = Self.defaultPlaylistId
         }
-        setupAutoCycleTimer()
     }
     
     // MARK: - Playlist Operations
@@ -176,6 +175,19 @@ public final class PlaylistManager: ObservableObject {
         // Also add to active playlist if different
         if let activeId = activePlaylistId, activeId != Self.defaultPlaylistId {
             addItem(id, to: activeId)
+        }
+    }
+    
+    /// Registers a batch of installed wallpapers into the default playlist
+    public func registerInstalledWallpapers(_ ids: [UUID]) {
+        guard let index = playlists.firstIndex(where: { $0.id == Self.defaultPlaylistId }) else { return }
+        var changed = false
+        for id in ids where !playlists[index].itemIds.contains(id) {
+            playlists[index].itemIds.append(id)
+            changed = true
+        }
+        if changed {
+            savePlaylists()
         }
     }
     
@@ -280,9 +292,11 @@ public final class PlaylistManager: ObservableObject {
         let interval = Double(playlist.cycleIntervalMinutes * 60)
         cycleTimer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { [weak self] _ in
             guard let self = self else { return }
-            // Do not cycle if paused by user or during system sleep / battery pause
+            // Respect user pause, native desktop exposure, power governor, display/system sleep, and fullscreen apps
             if AppSettings.shared.isPausedByUser { return }
-            if AppSettings.shared.pauseOnBattery && PowerGovernor.shared.isOnBattery { return }
+            if DesktopWindowManager.shared.isMacDesktopExposed { return }
+            if PowerGovernor.shared.shouldPauseForPower { return }
+            if AppSettings.shared.pauseOnFullscreen && FullscreenDetector.shared.isFullscreenActive { return }
             self.cycleNext()
         }
     }
