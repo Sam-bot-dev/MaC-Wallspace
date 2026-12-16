@@ -15,8 +15,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         DesktopWindowManager.shared.start()
         
         // Activate power & fullscreen background governors
-        _ = PowerGovernor.shared
-        _ = FullscreenDetector.shared
+        PowerGovernor.shared.start()
+        FullscreenDetector.shared.start()
         
         // Always show gallery window on launch
         GalleryWindowController.shared.show()
@@ -29,5 +29,6 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     
     public func applicationWillTerminate(_ notification: Notification) {
         DesktopWindowManager.shared.pauseAll()
+        DesktopWindowManager.shared.hideAllWindows()
     }
 }
