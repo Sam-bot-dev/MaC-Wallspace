@@ -1,12 +1,18 @@
 import Cocoa
+import Combine
 
-public final class FullscreenDetector {
+public final class FullscreenDetector: ObservableObject {
     public static let shared = FullscreenDetector()
     
     private var timer: Timer?
-    private var isFullscreenActive: Bool = false
+    @Published public private(set) var isFullscreenActive: Bool = false
+    private var isStarted: Bool = false
     
-    private init() {
+    private init() {}
+    
+    public func start() {
+        guard !isStarted else { return }
+        isStarted = true
         setupObservers()
         startMonitoring()
     }
@@ -33,7 +39,15 @@ public final class FullscreenDetector {
     }
     
     private func checkFullscreenState() {
-        guard AppSettings.shared.pauseOnFullscreen else { return }
+        guard AppSettings.shared.pauseOnFullscreen else {
+            if isFullscreenActive {
+                DispatchQueue.main.async { [weak self] in
+                    self?.isFullscreenActive = false
+                    PowerGovernor.shared.evaluatePowerState()
+                }
+            }
+            return
+        }
         
         let isFrontmostFullscreen = detectIfFrontmostAppIsFullscreen()
         
@@ -59,8 +73,8 @@ public final class FullscreenDetector {
             return false
         }
         
-        guard let screen = NSScreen.main else { return false }
-        let screenBounds = screen.frame
+        let screens = NSScreen.screens
+        guard !screens.isEmpty, let primaryHeight = screens.first?.frame.height else { return false }
         
         guard let windowList = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else {
             return false
@@ -68,15 +82,32 @@ public final class FullscreenDetector {
         
         for info in windowList {
             guard let pid = info[kCGWindowOwnerPID as String] as? pid_t, pid == frontApp.processIdentifier,
+                  let layer = info[kCGWindowLayer as String] as? Int, layer == 0,
                   let boundsDict = info[kCGWindowBounds as String] as? [String: CGFloat],
+                  let x = boundsDict["X"],
+                  let y = boundsDict["Y"],
                   let width = boundsDict["Width"],
-                  let height = boundsDict["Height"] else {
+                  let height = boundsDict["Height"],
+                  width > 100, height > 100 else {
                 continue
             }
             
-            // Check if frontmost window dimensions match or exceed screen size
-            if width >= screenBounds.width && height >= screenBounds.height - 25 {
-                return true
+            // Convert CGWindowBounds (top-left origin on primary screen) to AppKit coordinates (bottom-left origin)
+            let appKitY = primaryHeight - y - height
+            let windowRect = NSRect(x: x, y: appKitY, width: width, height: height)
+            
+            // Find the screen with the largest intersection with this window
+            let matchedScreen = screens.max(by: { a, b in
+                let areaA = a.frame.intersection(windowRect)
+                let areaB = b.frame.intersection(windowRect)
+                return (areaA.width * areaA.height) < (areaB.width * areaB.height)
+            })
+            
+            if let screen = matchedScreen, !screen.frame.intersection(windowRect).isNull {
+                let screenBounds = screen.frame
+                if width >= screenBounds.width && height >= screenBounds.height - 25 {
+                    return true
+                }
             }
         }
         
