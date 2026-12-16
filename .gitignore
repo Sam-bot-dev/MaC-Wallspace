@@ -27,3 +27,6 @@ DerivedData/
 # Temp
 /tmp/
 *.log
+
+# Large bundled wallpaper media fetched at build time via scripts/fetch_wallpapers.py
+Resources/Wallpapers/
