@@ -39,6 +39,13 @@ public struct WallpaperItem: Identifiable, Codable, Equatable, Hashable {
         self.author = author
     }
     
+    public var isLiveWallpaper: Bool {
+        let candidate = localFileName ?? videoUrl
+        let cleanPath = candidate.split(separator: "?").first.map(String.init) ?? candidate
+        let ext = (cleanPath as NSString).pathExtension.lowercased()
+        return ["mp4", "mov", "m4v", "gif"].contains(ext)
+    }
+
     public var isDownloaded: Bool {
         guard let url = localFileURL else { return false }
         var isDir: ObjCBool = false
