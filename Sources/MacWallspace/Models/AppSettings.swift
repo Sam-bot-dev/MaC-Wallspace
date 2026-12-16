@@ -21,6 +21,8 @@ public final class AppSettings: ObservableObject {
         static let isPausedByUser = "mac_wallspace_is_paused_by_user"
         static let scaleMode = "mac_wallspace_scale_mode"
         static let selectedCategory = "mac_wallspace_selected_category"
+        static let hasCompletedOnboarding = "mac_wallspace_has_completed_onboarding"
+        static let preferredWallpaperPack = "mac_wallspace_preferred_pack"
     }
     
     @Published public var currentWallpaperId: String? {
@@ -75,6 +77,14 @@ public final class AppSettings: ObservableObject {
         didSet { defaults.set(selectedCategory, forKey: Keys.selectedCategory) }
     }
     
+    @Published public var hasCompletedOnboarding: Bool {
+        didSet { defaults.set(hasCompletedOnboarding, forKey: Keys.hasCompletedOnboarding) }
+    }
+    
+    @Published public var preferredWallpaperPack: String {
+        didSet { defaults.set(preferredWallpaperPack, forKey: Keys.preferredWallpaperPack) }
+    }
+    
     private init() {
         self.currentWallpaperId = defaults.string(forKey: Keys.currentWallpaperId)
         self.pauseOnBattery = defaults.object(forKey: Keys.pauseOnBattery) as? Bool ?? true
@@ -89,6 +99,8 @@ public final class AppSettings: ObservableObject {
         self.isPausedByUser = defaults.object(forKey: Keys.isPausedByUser) as? Bool ?? false
         self.scaleMode = defaults.string(forKey: Keys.scaleMode) ?? "aspectFill"
         self.selectedCategory = defaults.string(forKey: Keys.selectedCategory) ?? "All"
+        self.hasCompletedOnboarding = defaults.object(forKey: Keys.hasCompletedOnboarding) as? Bool ?? false
+        self.preferredWallpaperPack = defaults.string(forKey: Keys.preferredWallpaperPack) ?? "all"
     }
     
     public func applyOlderMacOptimizedProfile() {
