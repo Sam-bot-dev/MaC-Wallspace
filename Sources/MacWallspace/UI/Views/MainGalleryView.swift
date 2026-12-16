@@ -25,11 +25,18 @@ public enum MainTab: String, CaseIterable, Identifiable {
 }
 
 public struct MainGalleryView: View {
-    @State private var selectedTab: MainTab = .gallery
+    @ObservedObject var navigation: GalleryWindowController
     @State private var categoryScrollTarget: String = "All"
+    @State private var searchText: String = ""
     @ObservedObject var store = WallpaperStore.shared
     @ObservedObject var settings = AppSettings.shared
     @ObservedObject var windowManager = DesktopWindowManager.shared
+    @ObservedObject var powerGovernor = PowerGovernor.shared
+    @ObservedObject var fullscreenDetector = FullscreenDetector.shared
+    
+    public init(navigation: GalleryWindowController = .shared) {
+        self.navigation = navigation
+    }
     
     private let columns = [
         GridItem(.adaptive(minimum: 220, maximum: 280), spacing: 16)
@@ -58,19 +65,19 @@ public struct MainGalleryView: View {
                 
                 ForEach(MainTab.allCases) { tab in
                     Button(action: {
-                        selectedTab = tab
+                        navigation.selectedTab = tab
                     }) {
                         HStack(spacing: 10) {
                             Image(systemName: tab.icon)
                                 .frame(width: 20)
                             Text(tab.rawValue)
-                                .fontWeight(selectedTab == tab ? .semibold : .regular)
+                                .fontWeight(navigation.selectedTab == tab ? .semibold : .regular)
                             Spacer()
                         }
                         .padding(.horizontal, 12)
                         .padding(.vertical, 8)
-                        .background(selectedTab == tab ? Color.green.opacity(0.18) : Color.clear)
-                        .foregroundColor(selectedTab == tab ? .green : Color.white.opacity(0.75))
+                        .background(navigation.selectedTab == tab ? Color.green.opacity(0.18) : Color.clear)
+                        .foregroundColor(navigation.selectedTab == tab ? .green : Color.white.opacity(0.75))
                         .cornerRadius(8)
                     }
                     .buttonStyle(PlainButtonStyle())
@@ -82,10 +89,18 @@ public struct MainGalleryView: View {
                 // Bottom Status Pill
                 VStack(alignment: .leading, spacing: 4) {
                     HStack {
+                        let isGovernorPaused = powerGovernor.isPausedByPower || (fullscreenDetector.isFullscreenActive && settings.pauseOnFullscreen)
                         Circle()
-                            .fill(windowManager.isMacDesktopExposed ? Color.gray : (settings.isPausedByUser ? Color.orange : Color.green))
+                            .fill(windowManager.isMacDesktopExposed ? Color.gray : ((settings.isPausedByUser || isGovernorPaused) ? Color.orange : Color.green))
                             .frame(width: 8, height: 8)
-                        Text(windowManager.isMacDesktopExposed ? "macOS Desktop" : (settings.isPausedByUser ? "Paused" : "Active (60 FPS)"))
+                        Text(
+                            windowManager.isMacDesktopExposed ? "macOS Desktop"
+                            : (store.activeWallpaper == nil ? "Ready — Pick Wallpaper"
+                            : (settings.isPausedByUser ? "Paused"
+                               : (powerGovernor.isPausedByPower ? "Paused (Battery)"
+                                  : ((fullscreenDetector.isFullscreenActive && settings.pauseOnFullscreen) ? "Paused (Fullscreen)"
+                                     : "Active (\(settings.targetFramerate) FPS)"))))
+                        )
                             .font(.caption2)
                             .fontWeight(.bold)
                             .foregroundColor(.white)
@@ -122,12 +137,26 @@ public struct MainGalleryView: View {
             .background(Color.black)
         }
         .frame(minWidth: 840, minHeight: 540)
+        .overlay(
+            Group {
+                if !settings.hasCompletedOnboarding {
+                    ZStack {
+                        Color.black.opacity(0.78)
+                            .contentShape(Rectangle())
+                            .edgesIgnoringSafeArea(.all)
+                        OnboardingView {
+                            // Onboarding finished and selected pack installed
+                        }
+                    }
+                }
+            }
+        )
     }
     
     @ViewBuilder
     private var contentHeader: some View {
         HStack(spacing: 10) {
-            Text(selectedTab.rawValue)
+            Text(navigation.selectedTab.rawValue)
                 .font(.title2)
                 .fontWeight(.bold)
                 .foregroundColor(.white)
@@ -198,7 +227,7 @@ public struct MainGalleryView: View {
     
     @ViewBuilder
     private var contentBody: some View {
-        switch selectedTab {
+        switch navigation.selectedTab {
         case .gallery:
             gallerySection
         case .library:
@@ -298,6 +327,45 @@ public struct MainGalleryView: View {
             }
             .padding(.top, 10)
             
+            // Search Bar & Count
+            HStack(spacing: 10) {
+                HStack(spacing: 6) {
+                    Image(systemName: "magnifyingglass")
+                        .foregroundColor(.secondary)
+                        .font(.caption)
+                    TextField("Search \(store.wallpapers.count) wallpapers by name, theme, or author...", text: $searchText)
+                        .textFieldStyle(PlainTextFieldStyle())
+                        .font(.subheadline)
+                        .foregroundColor(.white)
+                    if !searchText.isEmpty {
+                        Button(action: { searchText = "" }) {
+                            Image(systemName: "xmark.circle.fill")
+                                .foregroundColor(.secondary)
+                                .font(.caption)
+                        }
+                        .buttonStyle(PlainButtonStyle())
+                    }
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 7)
+                .background(Color(red: 0.10, green: 0.10, blue: 0.13))
+                .cornerRadius(8)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 8)
+                        .stroke(Color.white.opacity(0.1), lineWidth: 1)
+                )
+                
+                Text("\(filteredWallpapers.count) shown")
+                    .font(.caption)
+                    .fontWeight(.semibold)
+                    .foregroundColor(.secondary)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(Color(red: 0.10, green: 0.10, blue: 0.13))
+                    .cornerRadius(8)
+            }
+            .padding(.horizontal, 20)
+            
             // Wallpapers Grid
             ScrollView {
                 LazyVGrid(columns: columns, spacing: 16) {
@@ -345,7 +413,7 @@ public struct MainGalleryView: View {
     }
     
     private var availableCategories: [String] {
-        var base = ["All", "Omarchy", "Animated (Live)", "Anime", "Outrun", "Nord", "Gruvbox", "Nature", "Minimal", "Photos", "Custom"]
+        var base = CuratedCatalog.categories
         let actual = Set(store.wallpapers.map { $0.category })
         for c in actual where !base.contains(c) {
             base.append(c)
@@ -354,22 +422,31 @@ public struct MainGalleryView: View {
     }
     
     private var filteredWallpapers: [WallpaperItem] {
+        let base: [WallpaperItem]
         if settings.selectedCategory == "All" {
-            return store.wallpapers
+            base = store.wallpapers
         } else if settings.selectedCategory == "Omarchy" {
-            return store.wallpapers.filter { $0.author?.contains("Omarchy") == true || $0.localFileName?.contains("omarchy") == true }
+            base = store.wallpapers.filter { $0.author?.contains("Omarchy") == true || $0.localFileName?.contains("omarchy") == true }
         } else if settings.selectedCategory == "Animated (Live)" {
-            return store.wallpapers.filter { $0.videoUrl.hasSuffix(".mp4") || $0.videoUrl.hasSuffix(".mov") || $0.videoUrl.hasSuffix(".gif") }
+            base = store.wallpapers.filter { $0.isLiveWallpaper }
         } else if settings.selectedCategory == "Photos" {
-            return store.wallpapers.filter { $0.videoUrl.hasSuffix(".jpg") || $0.videoUrl.hasSuffix(".jpeg") || $0.videoUrl.hasSuffix(".png") || $0.videoUrl.hasSuffix(".heic") || $0.videoUrl.hasSuffix(".webp") }
+            base = store.wallpapers.filter { !$0.isLiveWallpaper }
         } else if settings.selectedCategory == "Custom" {
-            return store.wallpapers.filter { $0.isCustom }
+            base = store.wallpapers.filter { $0.isCustom }
         } else if settings.selectedCategory == "Anime" {
-            return store.wallpapers.filter { $0.category.contains("Anime") }
+            base = store.wallpapers.filter { $0.category.contains("Anime") }
         } else if settings.selectedCategory == "Minimal" {
-            return store.wallpapers.filter { $0.category.contains("Minimal") }
+            base = store.wallpapers.filter { $0.category.contains("Minimal") }
         } else {
-            return store.wallpapers.filter { $0.category == settings.selectedCategory || $0.category.localizedCaseInsensitiveContains(settings.selectedCategory) }
+            base = store.wallpapers.filter { $0.category == settings.selectedCategory || $0.category.localizedCaseInsensitiveContains(settings.selectedCategory) }
+        }
+        
+        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return base }
+        return base.filter {
+            $0.title.localizedCaseInsensitiveContains(query)
+            || $0.category.localizedCaseInsensitiveContains(query)
+            || ($0.author?.localizedCaseInsensitiveContains(query) ?? false)
         }
     }
 }
