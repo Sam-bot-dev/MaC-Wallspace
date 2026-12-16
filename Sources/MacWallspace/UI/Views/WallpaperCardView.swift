@@ -67,81 +67,10 @@ public struct WallpaperCardView: View {
         downloader.downloadProgress[item.id] ?? 0.0
     }
     
-    private var thumbnailImage: NSImage? {
-        guard let path = item.thumbnailUrl else { return nil }
-        
-        // 1. Direct path or file exists
-        if FileManager.default.fileExists(atPath: path) {
-            return NSImage(contentsOfFile: path)
-        }
-        
-        // 2. Bundled resource (previews/)
-        if let bundleURL = Bundle.main.resourceURL {
-            let inPreviews = bundleURL.appendingPathComponent("previews/\(path)").path
-            if FileManager.default.fileExists(atPath: inPreviews) {
-                return NSImage(contentsOfFile: inPreviews)
-            }
-            let direct = bundleURL.appendingPathComponent(path).path
-            if FileManager.default.fileExists(atPath: direct) {
-                return NSImage(contentsOfFile: direct)
-            }
-        }
-        
-        // 3. Application Support / Thumbnails
-        let inThumbnails = WallpaperStore.thumbnailsDirectory.appendingPathComponent(path).path
-        if FileManager.default.fileExists(atPath: inThumbnails) {
-            return NSImage(contentsOfFile: inThumbnails)
-        }
-        
-        let byId = WallpaperStore.thumbnailsDirectory.appendingPathComponent("\(item.id.uuidString).jpg").path
-        if FileManager.default.fileExists(atPath: byId) {
-            return NSImage(contentsOfFile: byId)
-        }
-        
-        // 4. Fallback dev docs preview
-        let devFallback = "/Users/sammy/Desktop/Code/MaC-Wallspace/docs/previews/\(path)"
-        if FileManager.default.fileExists(atPath: devFallback) {
-            return NSImage(contentsOfFile: devFallback)
-        }
-        
-        return nil
-    }
-    
     private func loadAsyncThumbnail() {
-        if let direct = thumbnailImage {
-            self.loadedImage = direct
-            return
+        WallpaperStore.loadThumbnail(for: item) { img in
+            self.loadedImage = img
         }
-        
-        let candidateURL: String? = {
-            if let t = item.thumbnailUrl, t.hasPrefix("http") { return t }
-            let v = item.videoUrl
-            let ext = (URL(string: v)?.pathExtension ?? "").lowercased()
-            if ["jpg", "jpeg", "png", "webp"].contains(ext) && v.hasPrefix("http") {
-                return v
-            }
-            return nil
-        }()
-        
-        guard let urlStr = candidateURL, let url = URL(string: urlStr) else { return }
-        let cachedFile = WallpaperStore.thumbnailsDirectory.appendingPathComponent("\(item.id.uuidString).jpg")
-        
-        if FileManager.default.fileExists(atPath: cachedFile.path), let cached = NSImage(contentsOf: cachedFile) {
-            self.loadedImage = cached
-            return
-        }
-        
-        URLSession.shared.dataTask(with: url) { data, _, _ in
-            guard let data = data, let img = NSImage(data: data) else { return }
-            if let tiff = img.tiffRepresentation,
-               let rep = NSBitmapImageRep(data: tiff),
-               let jpeg = rep.representation(using: .jpeg, properties: [:]) {
-                try? jpeg.write(to: cachedFile)
-            }
-            DispatchQueue.main.async {
-                self.loadedImage = img
-            }
-        }.resume()
     }
     
     public var body: some View {
@@ -151,7 +80,7 @@ public struct WallpaperCardView: View {
                 ZStack {
                     Color(red: 0.04, green: 0.04, blue: 0.05)
                     
-                    if let img = loadedImage ?? thumbnailImage {
+                    if let img = loadedImage ?? WallpaperStore.cachedThumbnail(for: item) {
                         Image(nsImage: img)
                             .resizable()
                             .aspectRatio(contentMode: .fit)
@@ -271,12 +200,13 @@ public struct WallpaperCardView: View {
                     }
                     .frame(maxWidth: .infinity)
                 } else {
+                    let isBundled = (WallpaperStore.bundledMediaURL(for: item) != nil)
                     Button(action: {
                         downloader.downloadWallpaper(item)
                     }) {
                         HStack(spacing: 4) {
-                            Image(systemName: "arrow.down.circle")
-                            Text("Download")
+                            Image(systemName: isBundled ? "square.and.arrow.down" : "arrow.down.circle")
+                            Text(isBundled ? "Install" : "Download")
                         }
                         .frame(maxWidth: .infinity)
                     }
