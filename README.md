@@ -50,10 +50,10 @@ Millions of Macs running macOS Big Sur (11), Monterey (12), and Ventura (13) —
 
 **MaC-Wallspace** replaces heavy third-party runtimes with a native, pure Swift micro-engine designed directly against low-level macOS AppKit and VideoToolbox APIs:
 
-- 🪶 **Under 1 MB Distribution Size**: Complete installer `.dmg` is only ~540 KB.
+- 📦 **Pre-Bundled Offline Collection (211 Wallpapers) + First-Launch Pack Choice**: Ships with 208 curated live & static wallpapers plus 3 generated 60 FPS loops pre-installed inside the app bundle. On first launch, choose between **All Wallpapers (Live + Static)** or **Only Live Wallpapers** with exact pack sizes displayed.
 - ⚡ **Direct Hardware Decoding**: VideoToolbox H.264/HEVC hardware acceleration draws < 1.5% CPU.
 - 🗂️ **3D Coverflow HUD Switcher**: Press `Cmd + Shift + W` or click "3D Switcher" to browse wallpapers in an interactive 3D perspective carousel with arrow keys (`←` / `→`) and `Enter` (↵) to apply immediately.
-- 🎨 **Omarchy Wallpapers & Theme Playlists**: Bundles curated live and static wallpapers from [**Omarchy** (`dharmx/walls`)](https://github.com/dharmx/walls), cleanly split into theme playlists (*Animated Live, Anime, Outrun, Nord, Gruvbox, Nature, Minimal*).
+- 🎨 **Omarchy & Community Theme Playlists**: Bundles curated live and static wallpapers from [**Omarchy** (`basecamp/omarchy`)](https://github.com/basecamp/omarchy), [**Omarchy LOTR** (`omacom/omarchy-lotr-theme`)](https://github.com/omacom/omarchy-lotr-theme), [**Omarchy Matrix** (`bjarneo/omarchy-matrix-theme`)](https://github.com/bjarneo/omarchy-matrix-theme), [**dharmx/walls**](https://github.com/dharmx/walls), [**Wall-E-Desk**](https://github.com/JoshuaThadi/Wall-E-Desk), [**Catppuccin Wallpapers**](https://github.com/zhichaoh/catppuccin-wallpapers), and [**Minimalistic Collection**](https://github.com/DenverCoder1/minimalistic-wallpaper-collection), organized across *Animated Live, Anime, Middle-earth, Outrun, Catppuccin, Tokyo Night, Nord, Gruvbox, Nature, Minimal, Pixel & Retro, Sci-Fi*.
 - 🖱️ **Zero Interference with Desktop**: Sets `ignoresMouseEvents = true` behind `kCGDesktopWindowLevel`, preserving 100% of Finder desktop icon clicks, folder operations, and drag selections.
 - 🔋 **Smart Battery Governor**: Automatically halts video playback when unplugged or below 20% battery.
 - 🎮 **Fullscreen App & Game Detection**: Instantly pauses decoding when games, browsers, or code editors enter fullscreen mode, releasing 100% GPU/CPU power to your active tasks.
@@ -249,7 +249,7 @@ One of the biggest flaws with third-party wallpaper engines (especially Chromium
 
 ### Download Pre-Built Releases
 1. Download the latest release `.dmg` from the [**Releases Page**](https://github.com/Sam-bot-dev/MaC-Wallspace/releases).
-2. Open `Mac-Wallspace-v1.1.0.dmg`.
+2. Open `Mac-Wallspace-v1.2.0.dmg`.
 3. Drag **Mac Wallspace** into your `Applications` folder.
 
 ### How to Open on First Launch (macOS Gatekeeper Bypass)
@@ -354,6 +354,24 @@ MaC-Wallspace/
 
 ---
 
-## 12. License
+## 12. Wallpaper Credits & Attribution
+
+MaC-Wallspace ships with curated live animated videos, GIF loops, and high-resolution static wallpapers sourced from the following open-source repositories:
+
+| Collection | Repository | Content Included | License |
+| :--- | :--- | :--- | :--- |
+| **Omarchy Official Themes** | [`basecamp/omarchy`](https://github.com/basecamp/omarchy) | Official Omarchy theme backgrounds across *Catppuccin, Ethereal, Everforest, Gruvbox, Hackerman, Kanagawa, Lumon, Matte Black, Miasma, Nord, Osaka Jade, Retro-82, Ristretto, Rose Pine, Tokyo Night, Vantablack* | MIT |
+| **Omarchy LOTR Live Intros** | [`omacom/omarchy-lotr-theme`](https://github.com/omacom/omarchy-lotr-theme) | 7 4K animated Middle-earth live video loops (*Bag End, Rivendell, Doriath, Valinor, Rohan, Gondor, Smoke Rings*) | Community / Theme |
+| **Omarchy Matrix Live Theme** | [`bjarneo/omarchy-matrix-theme`](https://github.com/bjarneo/omarchy-matrix-theme) | 5 animated Matrix digital rain & cyberpunk live `.mp4` loops | Community / Theme |
+| **dharmx/walls** | [`dharmx/walls`](https://github.com/dharmx/walls) | All 16 animated live loops & GIFs plus curated *Anime, Evangelion, Manga, Outrun, Nord, Gruvbox, Nature, Minimal, Monochrome, Pixel, Retro, Stalenhag, Wave, Aerial, Abstract* artwork | Community Collection |
+| **Wall-E-Desk** | [`JoshuaThadi/Wall-E-Desk`](https://github.com/JoshuaThadi/Wall-E-Desk) | 30 animated pixel-art GIFs & live MP4 loops (*Anime Room, Chillhop, Kyoto House, Cyber Drive, Iron Man, Luffy, Gojo, Levi*) | MIT |
+| **Catppuccin Wallpapers** | [`zhichaoh/catppuccin-wallpapers`](https://github.com/zhichaoh/catppuccin-wallpapers) | Curated Catppuccin landscape, dithered, and minimalistic wallpapers | MIT |
+| **Minimalistic Collection** | [`DenverCoder1/minimalistic-wallpaper-collection`](https://github.com/DenverCoder1/minimalistic-wallpaper-collection) | Curated clean minimalistic landscape & dark-mode wallpapers | Community Collection |
+
+> All artwork and video loops belong to their respective creators and maintainers. You can also import your own local `.mp4`, `.mov`, `.gif`, `.png`, `.jpg`, and `.heic` wallpapers anytime via Drag & Drop or `make add VIDEO=...`.
+
+---
+
+## 13. License
 
 Distributed under the **MIT License**. Created with ❤️ for Mac users everywhere.
