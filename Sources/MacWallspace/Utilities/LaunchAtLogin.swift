@@ -25,9 +25,30 @@ public final class LaunchAtLogin {
         }
     }
     
+    private static func resolvedExecutablePath() -> String? {
+        if Bundle.main.bundleURL.pathExtension.lowercased() == "app" {
+            let bundleExec = Bundle.main.executablePath ?? Bundle.main.bundleURL.appendingPathComponent("Contents/MacOS/MacWallspace").path
+            if FileManager.default.isExecutableFile(atPath: bundleExec) {
+                return bundleExec
+            }
+        }
+        if let execPath = Bundle.main.executablePath, FileManager.default.isExecutableFile(atPath: execPath) {
+            return execPath
+        }
+        if let arg0 = CommandLine.arguments.first, !arg0.isEmpty {
+            let resolved = URL(fileURLWithPath: arg0).standardizedFileURL.path
+            if FileManager.default.isExecutableFile(atPath: resolved) {
+                return resolved
+            }
+        }
+        return nil
+    }
+
     private static func installLaunchAgent() {
-        guard let appURL = Bundle.main.bundleURL as URL? else { return }
-        let executablePath = appURL.appendingPathComponent("Contents/MacOS/MacWallspace").path
+        guard let executablePath = resolvedExecutablePath() else {
+            print("⚠️ LaunchAtLogin: Could not locate valid executable path for LaunchAgent.")
+            return
+        }
         
         let plistDict: [String: Any] = [
             "Label": bundleId,
